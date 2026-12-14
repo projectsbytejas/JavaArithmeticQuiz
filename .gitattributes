@@ -1,0 +1,6 @@
+# Keep Linux-style line endings for scripts, even when committed from Windows.
+# Without this, hooks/pre-commit and the .sh files can break ("\r: command not found").
+* text=auto
+*.sh text eol=lf
+hooks/* text eol=lf
+*.bat text eol=crlf

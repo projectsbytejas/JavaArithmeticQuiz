@@ -1,0 +1,35 @@
+#!/bin/sh
+# pre-commit hook for the Arithmetic Quiz project.
+#
+# Git runs this automatically on every "git commit". If it exits with a
+# non-zero code, Git CANCELS the commit. It only looks at the lines you are
+# adding in this commit (the "staged" changes) in .java files.
+#
+# Quality rules enforced:
+#   1. No leftover debug printing:  System.out.println("DEBUG ...
+#   2. No tab characters in Java code (this project indents with 4 spaces)
+#
+# To bypass in an emergency:  git commit --no-verify   (do not use this in the lab!)
+
+# Added lines only: start with "+", but not the "+++ file" header lines.
+ADDED=$(git diff --cached -U0 --diff-filter=ACM -- '*.java' | grep '^+' | grep -v '^+++')
+
+FAILED=0
+
+if printf '%s\n' "$ADDED" | grep -q 'System\.out\.print.*"DEBUG'; then
+    echo "COMMIT BLOCKED: leftover debug print found (System.out.println(\"DEBUG...)."
+    printf '%s\n' "$ADDED" | grep 'System\.out\.print.*"DEBUG' | sed 's/^/    /'
+    echo "    Remove it, then commit again."
+    FAILED=1
+fi
+
+TAB=$(printf '\t')
+if printf '%s\n' "$ADDED" | grep -q "$TAB"; then
+    echo "COMMIT BLOCKED: tab character found in Java code. Use 4 spaces instead."
+    FAILED=1
+fi
+
+if [ "$FAILED" -eq 0 ]; then
+    echo "pre-commit: all checks passed."
+fi
+exit $FAILED

@@ -1,0 +1,30 @@
+# GitHub Actions workflow: compiles the game and runs the self-test.
+# It runs automatically on EVERY push (any branch) and on every pull request.
+# Results appear in the "Actions" tab of the GitHub repo and as a tick/cross
+# on commits and pull requests.
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile game and tests
+        run: |
+          mkdir -p out
+          javac -d out src/*.java test/*.java
+
+      - name: Run self-test
+        run: java -cp out GameSelfTest
