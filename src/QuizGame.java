@@ -1,4 +1,6 @@
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -19,6 +21,17 @@ import java.util.Set;
  *   - A wrong answer (or a too-slow one) earns nothing and resets the streak.
  */
 public class QuizGame {
+        private static class Mistake {
+        private final Question question;
+        private final int playerAnswer;
+        private final boolean tooSlow;
+
+        public Mistake(Question question, int playerAnswer, boolean tooSlow) {
+            this.question = question;
+            this.playerAnswer = playerAnswer;
+            this.tooSlow = tooSlow;
+        }
+    }
 
     /** How many correct answers in a row are needed before the bonus starts. */
     private static final int STREAK_BONUS_THRESHOLD = 3;
@@ -49,6 +62,7 @@ public class QuizGame {
         int bestStreak = 0;
         boolean completed = true;               // becomes false if the player quits early
         Set<String> askedQuestions = new HashSet<String>();
+        List<Mistake> mistakes = new ArrayList<Mistake>();
 
         System.out.println();
         System.out.println("=== " + difficulty.getLabel() + " round: " + totalQuestions + " questions ===");
@@ -78,6 +92,7 @@ public class QuizGame {
                     && secondsTaken > difficulty.getTimeLimitSeconds();
 
             if (tooSlow) {
+                mistakes.add(new Mistake(question, playerAnswer, true));
                 streak = 0;
                 System.out.printf("Too slow! You took %.1f s (limit %d s). The answer was %d.%n",
                         secondsTaken, difficulty.getTimeLimitSeconds(), question.getAnswer());
@@ -97,11 +112,13 @@ public class QuizGame {
                 }
                 System.out.println(message);
             } else {
+                mistakes.add(new Mistake(question, playerAnswer, false));
                 streak = 0;
                 System.out.println("Wrong. The correct answer was " + question.getAnswer() + ".");
             }
         }
 
+        printMistakeReview(mistakes);
         printSummary(difficulty, score, correctCount, answeredCount, bestStreak);
         saveResult(playerName, difficulty, score, completed);
     }
@@ -188,5 +205,38 @@ public class QuizGame {
                         + " top " + HighScoreManager.MAX_ENTRIES_PER_TIER + " this time.");
             }
         }
+    }
+        private void printMistakeReview(List<Mistake> mistakes) {
+        System.out.println();
+        System.out.println("========== MISTAKE REVIEW ==========");
+
+        if (mistakes.isEmpty()) {
+            System.out.println("Amazing! You got every question correct!");
+            System.out.println("Nothing to review.");
+        } else {
+            for (int i = 0; i < mistakes.size(); i++) {
+                Mistake mistake = mistakes.get(i);
+
+                System.out.println();
+                System.out.println((i + 1) + ". Question: "
+                        + mistake.question.getText());
+
+                if (mistake.tooSlow) {
+                    System.out.println("   Your answer: " + mistake.playerAnswer
+                            + " (Too slow)");
+                } else {
+                    System.out.println("   Your answer: " + mistake.playerAnswer);
+                }
+
+                System.out.println("   Correct answer: "
+                        + mistake.question.getAnswer());
+            }
+
+            System.out.println();
+            System.out.println("You have " + mistakes.size()
+                    + " questions to review. Keep practising!");
+        }
+
+        System.out.println("====================================");
     }
 }
