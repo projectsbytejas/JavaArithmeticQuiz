@@ -1,12 +1,17 @@
 # Arithmetic Quiz Game (Java)
 
-An interactive, console-based arithmetic quiz with three difficulty tiers, a
-scoring system with streak bonuses, a per-question timer on the hardest tier,
-and a high-score leaderboard saved to a file.
+An interactive, console-based arithmetic quiz with difficulty tiers, a
+scoring system with streak bonuses, a **mistake review** after every round, a
+per-question timer on the harder tiers, and a high-score leaderboard saved to a file.
 
 Written in **pure Java**: no external libraries, no build tools. It compiles
 with the plain `javac` command and also with Java 8, so it runs on most
 college lab computers.
+
+Built by a team of four as the mini project for the **Git and GitHub
+laboratory**, so the repository also demonstrates feature branches, pull
+requests with code review, a pre-commit hook and a GitHub Actions workflow
+(see [section 15](#15-team-and-gitgithub-workflow)).
 
 ---
 
@@ -24,6 +29,9 @@ college lab computers.
 10. [Testing](#10-testing)
 11. [Known limitations and future improvements](#11-known-limitations-and-future-improvements)
 12. [Questions your teacher might ask](#12-questions-your-teacher-might-ask)
+13. [Git pre-commit hook](#13-git-pre-commit-hook-quality-check-before-every-commit)
+14. [Continuous integration (GitHub Actions)](#14-continuous-integration-github-actions)
+15. [Team and Git/GitHub workflow](#15-team-and-gitgithub-workflow)
 
 ---
 
@@ -32,8 +40,10 @@ college lab computers.
 1. The player enters a name.
 2. From the main menu the player chooses **Play**, **How to play**, **High scores** or **Quit**.
 3. When playing, the player picks a difficulty. A round is **10 random questions**.
-4. Each answer is checked straight away, the score and streak are updated, and
-   at the end a summary is shown (correct answers, accuracy, best streak, score).
+4. Each answer is checked straight away and the score and streak are updated.
+   At the end of the round a **Mistake Review** lists every question that was
+   answered wrong or too slowly, followed by a summary (correct answers,
+   accuracy, best streak, score).
 5. A finished round is saved to the leaderboard if it is among the **top 5 for that tier**.
 
 Example of a question on screen:
@@ -44,6 +54,31 @@ Question 4 of 10   [Score: 60 | Streak: 3]
 Your answer (q to quit): 84
 Correct! +20 points + 10 streak bonus
 ```
+
+Example of the Mistake Review at the end of a round:
+
+```
+========== MISTAKE REVIEW ==========
+
+1. Question: 7 + 3 = ?
+   Your answer: 12
+   Correct answer: 10
+
+2. Question: 45 / 5 = ?
+   Your answer: 9 (Too slow)
+   Correct answer: 9
+
+You have 2 questions to review. Keep practising!
+====================================
+
+---------- Round summary ----------
+Difficulty     : Hard
+Correct        : 8 / 10
+...
+```
+
+If every answer was correct, the review just says "Amazing! You got every
+question correct!"
 
 ## 2. How to run it
 
@@ -67,6 +102,12 @@ What the commands mean:
 
 The leaderboard is stored in a file called `highscores.txt`, created in the
 folder you run the program from. Delete that file to reset all scores.
+
+**For team members (developers):** after cloning the repository, run
+`sh install-hooks.sh` once (in Git Bash on Windows) to switch on the
+pre-commit quality check, and run the self-test before every push (see
+[section 10](#10-testing)). The full team workflow is in
+[section 15](#15-team-and-gitgithub-workflow).
 
 ## 3. Difficulty tiers
 
@@ -96,6 +137,9 @@ purpose, because `87 x 93` is not a reasonable mental-maths question.
 - A wrong answer, or a too-slow answer on Hard, earns 0 and **resets the streak**.
 - Quitting a round early (typing `q`) shows the summary but **does not save the score**.
 - Only rounds with a score above 0 can enter the leaderboard.
+- The **Mistake Review** is shown after every round, including one ended early
+  with `q`. It lists the questions answered wrong or too slowly with the
+  correct answer, and it never changes the score.
 
 Worked example, a perfect Hard round: the first 2 answers give 30 each (60),
 the remaining 8 give 30 + 15 bonus = 45 each (360). Total = **420**, the
@@ -111,14 +155,22 @@ below.
 ## 5. Project structure
 
 ```
-ArithmeticQuiz/
+JavaArithmeticQuiz/
 ├── README.md              <- this document
 ├── run.sh / run.bat       <- compile and start the game (Linux/Mac / Windows)
 ├── run-tests.sh / .bat    <- compile and run the self-test
+├── install-hooks.sh       <- switches on the pre-commit hook (run once after cloning)
+├── hooks/
+│   └── pre-commit             blocks commits with debug prints or tab characters
+├── .github/
+│   ├── workflows/test.yml     GitHub Actions: compile + self-test on every push / PR
+│   └── pull_request_template.md   checklist pre-filled in every pull request
+├── .gitignore             <- files Git must not track (out/, highscores.txt, IDE files)
+├── .gitattributes         <- keeps correct line endings for scripts on Windows
 ├── src/
 │   ├── Main.java              menus and program entry point
-│   ├── QuizGame.java          plays one round (questions, answers, score, summary)
-│   ├── Difficulty.java        enum: the three tiers and their settings
+│   ├── QuizGame.java          plays one round (questions, answers, score, mistake review, summary)
+│   ├── Difficulty.java        enum: the difficulty tiers and their settings
 │   ├── Operator.java          enum: + - x / and how each calculates
 │   ├── Question.java          one question and its correct answer
 │   ├── QuestionGenerator.java creates random fair questions for a tier
@@ -126,10 +178,10 @@ ArithmeticQuiz/
 │   └── HighScoreManager.java  leaderboard: top 5 per tier, saved in a file
 ├── test/
 │   └── GameSelfTest.java      automatic checks (no libraries needed)
-└── out/                   <- compiled .class files (created when you compile)
+└── out/                   <- compiled .class files (created when you compile, not in Git)
 ```
 
-About 1,100 lines of Java in total, including comments and the tests.
+More than 1,100 lines of Java in total, including comments and the tests.
 
 ## 6. How the program works
 
@@ -171,9 +223,12 @@ For question 1..10:
       |       |-- "q"      -> stop the round early
       |       |-- not a number -> show a message, ask again
       |-- stop the timer
-      |-- too slow (Hard)?  -> no points, streak = 0
+      |-- too slow?         -> no points, streak = 0, remember it for the review
       |-- correct?          -> streak + 1, add points (+ bonus if streak >= 3)
-      |-- wrong?            -> streak = 0, show the right answer
+      |-- wrong?            -> streak = 0, show the right answer, remember it for the review
+      v
+Show the MISTAKE REVIEW (every wrong or too-slow question, with the right answer)
+      |
       v
 Show the summary
       |
@@ -223,7 +278,7 @@ division it throws an exception on division by zero or a non-whole result,
 which acts as a safety net against bugs in the generator.
 
 ### `Difficulty` (enum)
-The three tiers. Each constant carries its own settings: largest numbers,
+The difficulty tiers. Each constant carries its own settings: largest numbers,
 allowed operators, number of questions, time limit, base points. Other classes
 read these settings through getters, so **no other class contains
 `if (difficulty == HARD)`**. To add a new tier you add one constant here and
@@ -254,9 +309,14 @@ never crash the game.
 
 ### `QuizGame`
 Plays one round: asks the questions, reads and validates answers, measures
-time, applies scoring and the streak bonus, prints the summary, and saves the
-result. It receives its helper objects (`Scanner`, generator, score manager)
-through its constructor instead of creating them itself.
+time, applies scoring and the streak bonus, prints the mistake review and the
+summary, and saves the result. It receives its helper objects (`Scanner`,
+generator, score manager) through its constructor instead of creating them itself.
+
+It contains a small **nested class, `Mistake`**, which stores one missed
+question: the `Question` itself, what the player typed, and whether the answer
+was too slow. During a round every wrong or too-slow answer is added to a
+`List<Mistake>`; `printMistakeReview` prints that list when the round ends.
 
 ### `Main`
 The entry point. Builds the objects, asks for the name, and runs the main-menu
@@ -282,6 +342,7 @@ loop. It contains only menu code. All game logic is in the other classes.
 | **Timing** (`System.currentTimeMillis`) | `QuizGame` |
 | **String formatting** (`printf`, `String.format`) | summary and leaderboard |
 | **Static methods and constants** | `Main`, `ScoreEntry` |
+| **Nested (inner) class** | `QuizGame.Mistake` (one missed question) |
 
 ## 9. Design decisions and why
 
@@ -321,10 +382,20 @@ A console program waiting on `nextLine()` cannot easily be interrupted. So we
 measure how long the player took and reject the answer if it was over the limit.
 (See limitation 1 below.)
 
+**Why is `Mistake` a nested class and not a file of its own?**
+Only `QuizGame` ever uses it, so it lives inside `QuizGame` and is `private`.
+Nobody else can depend on it, and the project keeps its small set of
+top-level classes.
+
+**Why do we store `Question` objects for the review instead of text?**
+`Question` already knows its text and its correct answer. Keeping the object
+means the review cannot disagree with the question that was really asked, and
+the layout of the review can change without touching the generator.
+
 ## 10. Testing
 
 The project includes `test/GameSelfTest.java`, which needs no libraries. Run it with
-`run-tests.bat` (Windows) or `sh run-tests.sh` (Linux/macOS). It runs **50 checks**:
+`run-tests.bat` (Windows) or `sh run-tests.sh` (Linux/macOS). It runs **50 checks** at the time of writing (the number grows whenever the team adds tests):
 
 - **Operator and Question:** correct calculations; division by zero and
   non-whole division are rejected.
@@ -337,7 +408,8 @@ The project includes `test/GameSelfTest.java`, which needs no libraries. Run it 
   are separate, scores survive a reload from the file, damaged lines are
   skipped, and a missing file gives an empty board.
 
-Expected output when everything works:
+Expected output when everything works (the number of checks may be higher
+once more tests are added, but the end must always be `0 failed`):
 
 ```
 50 checks run, 0 failed.
@@ -349,6 +421,13 @@ scores exactly 420; bad input (`abc`, empty, `3.5`) shows a message instead of
 crashing; the streak bonus starts on the 3rd correct answer; quitting early
 doesn't save the score; a too-slow answer on Hard is rejected; invalid menu
 choices are handled; and closing the input mid-game exits cleanly.
+
+The **Mistake Review** is interactive output, so it is checked by playing: with
+all answers right it shows the "Amazing!" message; with wrong answers it lists
+each question, the player's answer and the correct answer; with `q` pressed
+early it lists only the questions that were actually answered wrong.
+These checks also run automatically in GitHub Actions
+([section 14](#14-continuous-integration-github-actions)).
 
 ## 11. Known limitations and future improvements
 
@@ -434,11 +513,37 @@ which makes any failure reproducible. The real game uses an unseeded `Random`.
 A: A live countdown timer (needs threads), a graphical interface, and an
 adaptive difficulty mode. See section 11.
 
----
+**Q: How does the Mistake Review work?**
+A: While a round is played, every wrong or too-slow answer is stored as a
+`Mistake` object (the question, the player's answer, and a "too slow" flag) in a
+`List`. When the round ends, `printMistakeReview` loops through the list and
+prints each one with the correct answer. If the list is empty it prints a
+congratulation message instead.
 
-*Suggested split for explaining in a team of 4:* (1) `Main` and the menu flow,
-(2) `Difficulty`, `Operator`, `Question`, `QuestionGenerator`, (3) `QuizGame`
-and the scoring, (4) `ScoreEntry`, `HighScoreManager`, and testing.
+**Q: Why is `Mistake` a nested class?**
+A: It is only used by `QuizGame`, so we declared it `private static` inside
+that class. It is a small data holder, and keeping it inside means no other
+class can depend on it.
+
+**Q: Which Git workflow did your team use?**
+A: Every member worked on their own feature branch, made small commits, pushed
+the branch, and opened a pull request. Another member reviewed it and left
+comments, the author fixed the feedback, and the approved change was merged
+into `main`. See section 15.
+
+**Q: What does your pre-commit hook do?**
+A: It is a script that Git runs before every commit and that cancels the commit
+if the added Java lines contain a debug print or a tab character. See section 13.
+
+**Q: What does the GitHub Actions workflow do?**
+A: On every push and pull request, GitHub starts a clean machine, installs
+Java, compiles the project and runs `GameSelfTest`. A red cross means someone
+broke the game; a green tick means all checks passed. See section 14.
+
+**Q: What is a merge conflict and did you have one?**
+A: It happens when two branches change the same lines and Git cannot decide
+which to keep. Two teammates edited `Main.java`, so Git may ask a person to
+keep both changes by hand. (Describe your own experience here.)
 
 ---
 
@@ -476,9 +581,65 @@ COMMIT BLOCKED: leftover debug print found (System.out.println("DEBUG...).
 
 `.github/workflows/test.yml` runs on **every push and pull request**. GitHub
 starts a fresh Linux machine, installs Java 17, compiles the game and runs
-`GameSelfTest`. A green tick means all 50 checks passed; a red cross means
+`GameSelfTest`. A green tick means every check passed; a red cross means
 something broke. Look at the **Actions** tab on GitHub to see the results.
 
 `.github/pull_request_template.md` pre-fills every new pull request with a
 short checklist (what changed, how it was tested). `.gitattributes` keeps
 script line endings correct when teammates use Windows.
+
+---
+
+## 15. Team and Git/GitHub workflow
+
+### 15.1 Team
+
+| Member | GitHub username | Contribution |
+|---|---|---|
+| `<Name>` (repository owner) | `<username>` | Original game, documentation, pre-commit hook, GitHub Actions workflow, merging pull requests |
+| R | `<username>` | Mistake Review after each round (`feature/review-mistakes`) |
+| A | `<username>` | Expert difficulty tier (`feature/expert-tier`) |
+| V | `<username>` | "Clear high scores" menu option (`feature/clear-scores`) |
+
+*(Replace the `<...>` placeholders with full names and GitHub usernames.)*
+
+### 15.2 How we worked
+
+```
+main  ----o------------------o-----------o----------o---->
+           \                /           /          /
+            feature/...   (merge)      (merge)    (merge)
+             o---o---o                                   each member: own branch,
+             commits -> push -> pull request -> review   several commits, one PR
+```
+
+1. **Branch:** each member created their own branch from an up-to-date `main`
+   (`git checkout -b feature/<name>`).
+2. **Commit:** small commits with clear messages. The pre-commit hook checks every commit.
+3. **Push and pull request:** `git push -u origin feature/<name>`, then a pull
+   request on GitHub, pre-filled by the template in `.github/pull_request_template.md`.
+4. **Automatic check:** GitHub Actions compiles and tests the branch; the result
+   appears as a tick or a cross on the pull request.
+5. **Review:** a different team member reads the changes, leaves comments, and approves.
+   Reviews were rotated so nobody approved their own work (R reviews V, A reviews R, V reviews A).
+6. **Fix and merge:** the author addresses the comments on the same branch, and
+   the approved pull request is merged into `main`. Everyone then runs `git pull` on `main`.
+
+### 15.3 Lab requirements and where they are met
+
+| Requirement | Where |
+|---|---|
+| Shared GitHub repository | The team repository on GitHub |
+| Individual feature branch and meaningful commits per member | `feature/review-mistakes`, `feature/expert-tier`, `feature/clear-scores`, plus the owner's branch (see the repository's *branches* and *commits* pages) |
+| Pull requests reviewed by another member | The repository's *Pull requests* tab, with review comments |
+| Review feedback addressed, approved changes merged into `main` | Closed and merged pull requests |
+| Pre-commit hook blocking a quality issue | `hooks/pre-commit` ([section 13](#13-git-pre-commit-hook-quality-check-before-every-commit)) |
+| GitHub Actions workflow on every push | `.github/workflows/test.yml` ([section 14](#14-continuous-integration-github-actions)) |
+| README with overview, team, setup and run steps | This file (sections 1, 2 and 15) |
+
+### 15.4 Suggested split for explaining the project to the teacher
+
+1. `Main` and the menu flow, plus the "Clear high scores" option (V)
+2. `Difficulty` (including the Expert tier), `Operator`, `Question`, `QuestionGenerator` (A)
+3. `QuizGame`: scoring, streak bonus, timer and the Mistake Review (R)
+4. `ScoreEntry`, `HighScoreManager`, the tests, the hook and the GitHub Actions workflow (owner)
