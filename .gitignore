@@ -1,0 +1,30 @@
+# ---- Build output (created by run.sh / run-tests.sh) ----
+out/
+bin/
+*.class
+
+# ---- Local game data (each player has their own leaderboard) ----
+highscores.txt
+
+# ---- Zip files made while sharing work ----
+*.zip
+
+# ---- IDE and editor files ----
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+nbproject/
+*.code-workspace
+
+# ---- Operating system files ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Logs and temporary files ----
+*.log
+*.tmp
+*.swp
